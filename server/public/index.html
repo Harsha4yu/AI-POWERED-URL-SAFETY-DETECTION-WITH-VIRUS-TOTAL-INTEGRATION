@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Safety Checker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            font-family: 'Montserrat', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: -2;
+            background: linear-gradient(-45deg, #a4508b, #5f0a87, #c471f5, #833ab4, #6a3093);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+        @keyframes gradientBG {
+            0% {background-position: 0% 50%;}
+            50% {background-position: 100% 50%;}
+            100% {background-position: 0% 50%;}
+        }
+        .particles {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.4;
+            background: #fff;
+            animation: float 12s linear infinite;
+        }
+        @keyframes float {
+            0% {transform: translateY(100vh) scale(0.5);}
+            100% {transform: translateY(-10vh) scale(1);}
+        }
+        .lightning {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(255, 255, 255, 0);
+            z-index: -1;
+            pointer-events: none;
+            animation: flash 0.2s ease-in-out infinite;
+            animation-play-state: paused;
+        }
+        @keyframes flash {
+            0%, 100% { background: rgba(255, 255, 255, 0); }
+            50% { background: rgba(195, 177, 225, 0.4); }
+        }
+        .warning-flash {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(255, 0, 0, 0);
+            z-index: -1;
+            pointer-events: none;
+            animation: warningFlash 1s ease-in-out;
+        }
+        @keyframes warningFlash {
+            0%, 100% { background: rgba(255, 0, 0, 0); }
+            50% { background: rgba(255, 0, 0, 0.3); }
+        }
+        h1 {
+            color: #fff;
+            text-shadow: 0 2px 8px #5f0a87;
+            text-align: center;
+            margin-top: 60px;
+            font-size: 2.5rem;
+            letter-spacing: 2px;
+        }
+        p {
+            color: #f6e7ff;
+            text-align: center;
+            font-size: 1.2rem;
+        }
+        form {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-top: 30px;
+        }
+        #url-input {
+            padding: 12px 18px;
+            border-radius: 30px;
+            border: none;
+            outline: none;
+            width: 300px;
+            font-size: 1rem;
+            margin-right: 15px;
+            box-shadow: 0 2px 8px #c471f5aa;
+            transition: box-shadow 0.3s;
+        }
+        #url-input:focus {
+            box-shadow: 0 4px 16px #a4508baa;
+        }
+        button {
+            padding: 12px 28px;
+            border-radius: 30px;
+            border: none;
+            background: linear-gradient(90deg, #a4508b, #5f0a87, #c471f5);
+            color: #fff;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 2px 8px #6a3093aa;
+            animation: pulse 2s ease-in-out infinite;
+            transition: background 0.4s, box-shadow 0.3s, transform 0.2s;
+        }
+        button:hover {
+            background: linear-gradient(90deg, #c471f5, #833ab4, #a4508b);
+            box-shadow: 0 6px 20px #a4508baa;
+            transform: scale(1.05);
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 2px 8px #6a3093aa; }
+            50% { transform: scale(1.03); box-shadow: 0 4px 12px #6a3093cc; }
+        }
+        #result-container {
+            margin-top: 40px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            border-radius: 15px;
+            position: relative;
+        }
+        #result {
+            font-size: 1.6rem;
+            font-weight: bold;
+            min-height: 38px;
+            color: #fff;
+            letter-spacing: 1px;
+            text-shadow: 0 2px 8px #5f0a87;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .unsafe {
+            color: #ff3b6a;
+            text-shadow: 0 2px 16px #f50057cc, 0 0 8px #fff3;
+            font-size: 2.2rem;
+            letter-spacing: 2px;
+            font-family: 'Montserrat', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+        }
+        .not-found {
+            color: #ffca28;
+            text-shadow: 0 2px 16px #ffca28cc, 0 0 8px #fff3;
+            font-size: 1.8rem;
+            letter-spacing: 1px;
+            font-family: 'Montserrat', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif;
+        }
+        .loader {
+            display: none;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #c471f5;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .status-icon {
+            font-size: 2rem;
+            margin-right: 10px;
+        }
+        .status-icon.unsafe-shake {
+            animation: shake 0.5s ease-in-out infinite;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        #history {
+            margin: 40px auto;
+            max-width: 600px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            color: #fff;
+        }
+        #history h2 {
+            font-size: 1.8rem;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        #history ul {
+            list-style: none;
+            padding: 0;
+        }
+        #history li {
+            padding: 10px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+        }
+        #history li.unsafe {
+            color: #ff3b6a;
+        }
+        #history li.not-found {
+            color: #ffca28;
+        }
+        .cartoon-character {
+            width: 150px;
+            height: auto;
+            display: none;
+            margin: 0 auto;
+            transition: transform 0.3s ease;
+        }
+        .cartoon-character:hover {
+            transform: scale(1.1) rotate(5deg);
+        }
+        .character-safe {
+            display: block;
+            animation: slideIn 1s ease-in-out;
+        }
+        .character-unsafe {
+            display: block;
+            animation: bounce 1s ease-in-out infinite;
+        }
+        .character-not-found {
+            display: block;
+            animation: shake 0.5s ease-in-out infinite;
+        }
+        @keyframes slideIn {
+            0% { transform: translateY(50px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .speech-bubble {
+            position: absolute;
+            top: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #fff;
+            color: #333;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            display: none;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 10px 10px 0;
+            border-style: solid;
+            border-color: #fff transparent transparent;
+        }
+        .speech-bubble.show {
+            display: block;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+            100% { opacity: 1; transform: translateX(-50%) translateY(0); }
+        }
+        .sparkle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #fff;
+            border-radius: 50%;
+            opacity: 0;
+            animation: sparkle 1.5s ease-in-out infinite;
+        }
+        @keyframes sparkle {
+            0% { opacity: 0; transform: scale(0); }
+            50% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0); }
+        }
+        .sparkle-container {
+            position: absolute;
+            width: 150px;
+            height: 150px;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .star-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
+        .star {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            background: #ffd700;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            opacity: 0.8;
+            animation: floatStar 5s ease-in-out infinite;
+        }
+        @keyframes floatStar {
+            0% { transform: translateY(0) rotate(0deg); opacity: 0.8; }
+            50% { transform: translateY(-20px) rotate(180deg); opacity: 0.4; }
+            100% { transform: translateY(0) rotate(360deg); opacity: 0.8; }
+        }
+        .confetti {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 20px;
+            background: #ffd700;
+            opacity: 0.8;
+            animation: fall 3s linear;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    <div class="lightning"></div>
+    <div class="warning-flash" id="warning-flash"></div>
+    <div class="confetti" id="confetti"></div>
+    <h1>Welcome to the URL Safety Checker!</h1>
+    <p>Enter a URL to check its safety:</p>
+    <form id="url-form">
+        <input type="text" id="url-input" placeholder="Enter URL" required>
+        <button type="submit">Check URL</button>
+    </form>
+    <div class="loader" id="loader"></div>
+    <div id="result-container">
+        <p id="result"></p>
+        <div id="character-container">
+            <img id="character-safe" class="cartoon-character" src="https://img.icons8.com/emoji/150/000000/smiling-face-with-sunglasses.png" alt="Safe URL Cartoon">
+            <div class="sparkle-container" id="sparkle-container"></div>
+            <img id="character-unsafe" class="cartoon-character" src="https://img.icons8.com/emoji/150/000000/face-with-raised-eyebrow.png" alt="Unsafe URL Cartoon">
+            <div class="speech-bubble" id="speech-bubble"></div>
+            <div class="star-container" id="star-container"></div>
+        </div>
+    </div>
+    <div id="history">
+        <h2>Check History</h2>
+        <ul id="history-list"></ul>
+    </div>
+    <audio id="background-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="warning-sound">
+        <source src="https://freesound.org/data/previews/316/316847_4939433-lq.mp3" type="audio/mpeg">
+    </audio>
+    <script>
+        // Create floating particles
+        function createParticles() {
+            const particleColors = ['#fff', '#e1bee7', '#c471f5', '#f8bbd0', '#a4508b'];
+            const particlesContainer = document.querySelector('.particles');
+            for (let i = 0; i < 35; i++) {
+                const particle = document.createElement('div');
+                particle.classList.add('particle');
+                const size = Math.random() * 18 + 8;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.left = (Math.random() * 100) + 'vw';
+                particle.style.top = (Math.random() * 100) + 'vh';
+                particle.style.background = particleColors[Math.floor(Math.random() * particleColors.length)];
+                particle.style.animationDuration = (8 + Math.random() * 8) + 's';
+                particle.style.opacity = 0.2 + Math.random() * 0.5;
+                particlesContainer.appendChild(particle);
+            }
+        }
+        createParticles();
+
+        // Trigger lightning flashes
+        function triggerLightning() {
+            const lightning = document.querySelector('.lightning');
+            function flash() {
+                lightning.style.animationPlayState = 'running';
+                setTimeout(() => {
+                    lightning.style.animationPlayState = 'paused';
+                }, 200);
+                setTimeout(flash, 3000 + Math.random() * 7000);
+            }
+            flash();
+        }
+        triggerLightning();
+
+        // Trigger warning flash
+        function triggerWarningFlash() {
+            const warningFlash = document.getElementById('warning-flash');
+            warningFlash.style.animation = 'none';
+            void warningFlash.offsetWidth;
+            warningFlash.style.animation = 'warningFlash 1s ease-in-out';
+        }
+
+        // Create confetti for safe URLs
+        function createConfetti() {
+            const confettiContainer = document.getElementById('confetti');
+            confettiContainer.innerHTML = '';
+            const colors = ['#ffd700', '#ff69b4', '#00ff00', '#1e90ff', '#ff4500'];
+            for (let i = 0; i < 50; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('confetti-piece');
+                piece.style.left = (Math.random() * 100) + 'vw';
+                piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.animationDuration = (2 + Math.random() * 2) + 's';
+                piece.style.animationDelay = (Math.random() * 1) + 's';
+                confettiContainer.appendChild(piece);
+            }
+        }
+
+        // Create sparkles for safe character
+        function createSparkles() {
+            const sparkleContainer = document.getElementById('sparkle-container');
+            sparkleContainer.innerHTML = '';
+            for (let i = 0; i < 8; i++) {
+                const sparkle = document.createElement('div');
+                sparkle.classList.add('sparkle');
+                sparkle.style.left = (Math.random() * 100) + '%';
+                sparkle.style.top = (Math.random() * 100) + '%';
+                sparkle.style.animationDelay = (Math.random() * 1) + 's';
+                sparkleContainer.appendChild(sparkle);
+            }
+        }
+
+        // Create floating stars for safe URLs
+        function createStars() {
+            const starContainer = document.getElementById('star-container');
+            starContainer.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const star = document.createElement('div');
+                star.classList.add('star');
+                star.style.left = (Math.random() * 100) + '%';
+                star.style.top = (Math.random() * 100) + '%';
+                star.style.animationDelay = (Math.random() * 2) + 's';
+                starContainer.appendChild(star);
+            }
+        }
+
+        // Show speech bubble
+        function showSpeechBubble(message) {
+            const speechBubble = document.getElementById('speech-bubble');
+            speechBubble.textContent = message;
+            speechBubble.classList.add('show');
+        }
+
+        // Animated text reveal
+        function revealText(element, text, className = '', delay = 60, icon = '') {
+            element.innerHTML = icon;
+            element.className = 'result ' + className;
+            let i = 0;
+            function showNext() {
+                if (i < text.length) {
+                    element.innerHTML = icon + text.slice(0, i + 1);
+                    i++;
+                    setTimeout(showNext, delay);
+                }
+            }
+            showNext();
+            console.log('Rendering text with icon:', icon, 'Class:', className);
+        }
+
+        // Show cartoon character
+        function showCharacter(status) {
+            const safeCharacter = document.getElementById('character-safe');
+            const unsafeCharacter = document.getElementById('character-unsafe');
+            const statusIcon = document.querySelector('.status-icon');
+            safeCharacter.classList.remove('character-safe');
+            unsafeCharacter.classList.remove('character-unsafe', 'character-not-found');
+            safeCharacter.style.display = 'none';
+            unsafeCharacter.style.display = 'none';
+            if (statusIcon) statusIcon.classList.remove('unsafe-shake');
+
+            console.log('Showing character for status:', status);
+
+            if (status === 'safe') {
+                safeCharacter.style.display = 'block';
+                safeCharacter.classList.add('character-safe');
+                createConfetti();
+                createSparkles();
+                createStars();
+                showSpeechBubble('Yay, it’s safe!');
+                console.log('Safe character should be visible:', safeCharacter.style.display);
+            } else if (status === 'unsafe') {
+                unsafeCharacter.style.display = 'block';
+                unsafeCharacter.classList.add('character-unsafe');
+                if (statusIcon) statusIcon.classList.add('unsafe-shake');
+                triggerWarningFlash();
+                showSpeechBubble('Oh no, be careful!');
+                console.log('Unsafe character should be visible:', unsafeCharacter.style.display);
+            } else if (status === 'not-found') {
+                unsafeCharacter.style.display = 'block';
+                unsafeCharacter.classList.add('character-not-found');
+                if (statusIcon) statusIcon.classList.add('unsafe-shake');
+                showSpeechBubble('Hmm, that URL is unknown!');
+                console.log('Not-found character should be visible:', unsafeCharacter.style.display);
+            } else {
+                console.log('No character shown for status:', status);
+                showSpeechBubble('');
+            }
+        }
+
+        // Voiceover function with enhanced female voice selection
+        let availableVoices = [];
+        function loadVoices() {
+            availableVoices = window.speechSynthesis.getVoices();
+            console.log('Available voices:', availableVoices.map(v => ({ name: v.name, lang: v.lang })));
+        }
+        loadVoices();
+        window.speechSynthesis.onvoiceschanged = loadVoices;
+
+        function speak(text) {
+            console.log('Attempting to speak:', text);
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.rate = 1.1;
+            utterance.pitch = 1.3;
+            utterance.volume = 0.8;
+
+            let femaleVoice = availableVoices.find(voice => 
+                voice.name.includes('Samantha') || 
+                voice.name.includes('Google US English') || 
+                voice.name.toLowerCase().includes('female') || 
+                (voice.lang.includes('en') && 
+                    (voice.name.includes('Karen') || 
+                     voice.name.includes('Victoria') || 
+                     voice.name.includes('Tessa')))
+            );
+            if (!femaleVoice) {
+                femaleVoice = availableVoices.find(voice => voice.lang.includes('en'));
+            }
+            if (femaleVoice) {
+                utterance.voice = femaleVoice;
+                console.log('Selected voice:', femaleVoice.name, femaleVoice.lang);
+            } else {
+                console.log('No female or English voice found, using default');
+            }
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Background music control
+        const backgroundMusic = document.getElementById('background-music');
+        backgroundMusic.volume = 0.3;
+        backgroundMusic.play().catch(e => console.log('Background music blocked:', e));
+
+        // Warning sound
+        const warningSound = document.getElementById('warning-sound');
+        warningSound.volume = 0.5;
+
+        // History management
+        let checkHistory = JSON.parse(localStorage.getItem('urlCheckHistory')) || [];
+        
+        function updateHistory(url, result) {
+            checkHistory.unshift({ url, result, timestamp: new Date().toLocaleString() });
+            if (checkHistory.length > 10) checkHistory.pop();
+            localStorage.setItem('urlCheckHistory', JSON.stringify(checkHistory));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const historyList = document.getElementById('history-list');
+            historyList.innerHTML = '';
+            checkHistory.forEach(item => {
+                const li = document.createElement('li');
+                li.className = item.result.toLowerCase().includes('unsafe') ? 'unsafe' : 
+                              item.result.toLowerCase().includes('resource doesn\'t exist') ? 'not-found' : '';
+                li.innerHTML = `<span>${item.url}</span><span>${item.result} (${item.timestamp})</span>`;
+                historyList.appendChild(li);
+            });
+        }
+        renderHistory();
+
+        // Debug input changes
+        const urlInput = document.getElementById('url-input');
+        urlInput.addEventListener('input', function(event) {
+            console.log('URL input changed:', event.target.value);
+        });
+
+        // Form submission handler
+        document.getElementById('url-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const url = urlInput.value.trim();
+            const resultElem = document.getElementById('result');
+            const loader = document.getElementById('loader');
+            
+            console.log('Form submitted with URL:', url);
+            console.log('Input value before processing:', urlInput.value);
+            resultElem.innerHTML = '';
+            loader.style.display = 'block';
+            resultElem.className = '';
+
+            // Check for empty input
+            if (!url) {
+                loader.style.display = 'none';
+                revealText(resultElem, 'Please enter a valid URL.', '', 60, '<span class="status-icon">\u{274C}</span>');
+                speak('Please enter a valid URL.');
+                updateHistory(url, 'Invalid URL');
+                showCharacter('none');
+                console.log('Input value after invalid URL:', urlInput.value);
+                return;
+            }
+
+            try {
+                // Allow backend to handle invalid URLs
+                console.log('Attempting to check URL with server...');
+                const response = await fetch('http://localhost:3000/check-url', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await response.json();
+                console.log('Raw server response:', data);
+
+                loader.style.display = 'none';
+                
+                // Check for non-existing URL
+                const message = (data.message || data.error || '').toLowerCase();
+                const isNotFound = message.includes('resource doesn\'t exist') || 
+                                  message.includes('not found') || 
+                                  message.includes('does not exist') || 
+                                  message.includes('unknown') ||
+                                  message.includes('no match');
+                console.log('Is not found:', isNotFound, 'Message:', message);
+
+                if (isNotFound) {
+                    console.log('URL not found in dataset');
+                    revealText(resultElem, 'Resource doesn\'t exist in dataset.', 'not-found', 60, '<span class="status-icon">\u{2753}</span>');
+                    speak('Resource doesn\'t exist in dataset.');
+                    showCharacter('not-found');
+                    updateHistory(url, 'Resource doesn\'t exist in dataset.');
+                } else if (message.includes('unsafe')) {
+                    console.log('URL is unsafe, showing unsafe character');
+                    warningSound.play().catch(e => console.log('Warning sound blocked:', e));
+                    revealText(resultElem, 'The URL is unsafe!', 'unsafe', 90, '<span class="status-icon">\u{26A0}</span>');
+                    speak('Warning: This URL is unsafe!');
+                    showCharacter('unsafe');
+                    updateHistory(url, 'The URL is unsafe!');
+                } else {
+                    console.log('URL is safe, showing safe character');
+                    revealText(resultElem, 'The URL is safe!', '', 60, '<span class="status-icon">\u{2705}</span>');
+                    speak('The URL is safe!');
+                    showCharacter('safe');
+                    updateHistory(url, 'The URL is safe!');
+                }
+            } catch (e) {
+                console.log('Fetch error:', e.message);
+                loader.style.display = 'none';
+                // Show server error and attempt mock check
+                revealText(resultElem, 'Server error, please try again.', '', 60, '<span class="status-icon">\u{26A0}</span>');
+                speak('Server error, please try again.');
+                updateHistory(url, 'Server error');
+                showCharacter('none');
+                console.log('Input value after server error:', urlInput.value);
+            }
+            console.log('Input value after processing:', urlInput.value);
+        });
+
+        // Prevent form reset
+        document.getElementById('url-form').addEventListener('reset', function(event) {
+            event.preventDefault();
+            console.log('Form reset prevented');
+        });
+    </script>
+</body>
+</html>
